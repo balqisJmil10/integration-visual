@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Integration Animation</title>
+    <style>
+        :root {
+            --bg-color: #1e1e24;
+            --card-bg: #2a2a35;
+            --accent-color: #4f46e5;
+            --accent-hover: #6366f1;
+            --text-color: #f3f4f6;
+            --text-muted: #9ca3af;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            margin-top: 0;
+            color: #fff;
+            font-size: 1.8rem;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media (min-width: 768px) {
+            .layout {
+                grid-template-columns: 300px 1fr;
+            }
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        select, input {
+            background: #3b3b4f;
+            border: 1px solid #555;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        select:focus, input:focus {
+            border-color: var(--accent-color);
+        }
+
+        .btn {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background: #4b5563;
+        }
+        .btn-secondary:hover {
+            background: #4b5563cc;
+        }
+
+        .canvas-container {
+            position: relative;
+            background: #111;
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            justify-center: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 4 / 3;
+        }
+
+        .results {
+            margin-top: 15px;
+            padding: 12px;
+            background: rgba(79, 70, 229, 0.1);
+            border-left: 4px solid var(--accent-color);
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        .results div {
+            margin: 5px 0;
+        }
+
+        .value-highlight {
+            font-weight: bold;
+            color: #818cf8;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Definite Integration Visualizer</h1>
+    
+    <div class="layout">
+        <div class="controls">
+            <div class="control-group">
+                <label for="function-select">Function f(x)</label>
+                <select id="function-select">
+                    <option value="x2">f(x) = x²</option>
+                    <option value="sin">f(x) = sin(x) + 1.5</option>
+                    <option value="cubic">f(x) = 0.1x³ - x + 2</option>
+                    <option value="exp">f(x) = e^(0.5x)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="input-a">Lower Limit (a)</label>
+                <input type="number" id="input-a" value="0" step="0.5">
+            </div>
+
+            <div class="control-group">
+                <label for="input-b">Upper Limit (b)</label>
+                <input type="number" id="input-b" value="4" step="0.5">
+            </div>
+
+            <div class="control-group">
+                <label for="input-n">Intervals (n): <span id="n-val" class="value-highlight">20</span></label>
+                <input type="range" id="input-n" min="2" max="100" value="20">
+            </div>
+
+            <button id="btn-animate" class="btn">▶ Animate Integration</button>
+            <button id="btn-reset" class="btn btn-secondary">Reset View</button>
+
+            <div class="results">
+                <div>Approx. Area: <span id="area-approx" class="value-highlight">0.000</span></div>
+                <div>Exact Area: <span id="area-exact" class="value-highlight">0.000</span></div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="graphCanvas" width="600" height="450"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('graphCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI Elements
+    const funcSelect = document.getElementById('function-select');
+    const inputA = document.getElementById('input-a');
+    const inputB = document.getElementById('input-b');
+    const inputN = document.getElementById('input-n');
+    const nValDisplay = document.getElementById('n-val');
+    const btnAnimate = document.getElementById('btn-animate');
+    const btnReset = document.getElementById('btn-reset');
+    const areaApproxDisplay = document.getElementById('area-approx');
+    const areaExactDisplay = document.getElementById('area-exact');
+
+    // Graph configuration
+    const config = {
+        minX: -2,
+        maxX: 6,
+        minY: -1,
+        maxY: 6,
+    };
+
+    let animationId = null;
+    let isAnimating = false;
+    let targetN = parseInt(inputN.value);
+    let currentN = targetN;
+
+    // Functions definitions
+    const functions = {
+        x2: {
+            eval: (x) => 0.25 * x * x, // scaled slightly for nice visual
+            label: "0.25 * x²",
+            exact: (a, b) => (0.25 * Math.pow(b, 3) / 3) - (0.25 * Math.pow(a, 3) / 3)
+        },
+        sin: {
+            eval: (x) => Math.sin(x) + 1.5,
+            exact: (a, b) => (-Math.cos(b) + 1.5 * b) - (-Math.cos(a) + 1.5 * a)
+        },
+        cubic: {
+            eval: (x) => 0.05 * Math.pow(x, 3) - 0.5 * x + 2,
+            exact: (a, b) => (0.05 * Math.pow(b, 4)/4 - 0.25*b*b + 2*b) - (0.05 * Math.pow(a, 4)/4 - 0.25*a*a + 2*a)
+        },
+        exp: {
+            eval: (x) => Math.exp(0.3 * x),
+            exact: (a, b) => (Math.exp(0.3 * b) / 0.3) - (Math.exp(0.3 * a) / 0.3)
+        }
+    };
+
+    // Coordinate conversion
+    function toCanvasX(x) {
+        return ((x - config.minX) / (config.maxX - config.minX)) * canvas.width;
+    }
+    function toCanvasY(y) {
+        return canvas.height - ((y - config.minY) / (config.maxY - config.minY)) * canvas.height;
+    }
+
+    function drawGrid() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#888';
+        ctx.font = '12px Arial';
+
+        // Vertical lines
+        for (let x = Math.ceil(config.minX); x <= config.maxX; x++) {
+            let cx = toCanvasX(x);
+            ctx.beginPath();
+            ctx.moveTo(cx, 0);
+            ctx.lineTo(cx, canvas.height);
+            ctx.stroke();
+            if(x !== 0) ctx.fillText(x, cx + 2, toCanvasY(0) - 5);
+        }
+
+        // Horizontal lines
+        for (let y = Math.ceil(config.minY); y <= config.maxY; y++) {
+            let cy = toCanvasY(y);
+            ctx.beginPath();
+            ctx.moveTo(0, cy);
+            ctx.lineTo(canvas.width, cy);
+            ctx.stroke();
+            if(y !== 0) ctx.fillText(y, toCanvasX(0) + 5, cy - 2);
+        }
+
+        // Axes
+        ctx.strokeStyle = '#666';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        // X axis
+        ctx.moveTo(0, toCanvasY(0));
+        ctx.lineTo(canvas.width, toCanvasY(0));
+        // Y axis
+        ctx.moveTo(toCanvasX(0), 0);
+        ctx.lineTo(toCanvasX(0), canvas.height);
+        ctx.stroke();
+    }
+
+    function drawFunction(f) {
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+
+        let first = true;
+        for (let cx = 0; cx < canvas.width; cx++) {
+            let x = config.minX + (cx / canvas.width) * (config.maxX - config.minX);
+            let y = f(x);
+            let cy = toCanvasY(y);
+
+            if (first) {
+                ctx.moveTo(cx, cy);
+                first = false;
+            } else {
+                ctx.lineTo(cx, cy);
+            }
+        }
+        ctx.stroke();
+    }
+
+    function drawRiemannBackground(f, a, b, n) {
+        let dx = (b - a) / n;
+        ctx.fillStyle = 'rgba(79, 70, 229, 0.25)';
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.6)';
+        ctx.lineWidth = 1.5;
+
+        let approxArea = 0;
+
+        for (let i = 0; i < n; i++) {
+            let xLeft = a + i * dx;
+            let xRight = xLeft + dx;
+            let midX = xLeft + dx / 2; // Midpoint Rule
+            let y = f(midX);
+
+            approxArea += y * dx;
+
+            let xL_canvas = toCanvasX(xLeft);
+            let xR_canvas = toCanvasX(xRight);
+            let y_canvas = toCanvasY(y);
+            let zero_canvas = toCanvasY(0);
+
+            // Draw rect
+            ctx.beginPath();
+            ctx.rect(xL_canvas, y_canvas, xR_canvas - xL_canvas, zero_canvas - y_canvas);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        areaApproxDisplay.textContent = Math.abs(approxArea).toFixed(4);
+    }
+
+    function render() {
+        let selectedKey = funcSelect.value;
+        let fObj = functions[selectedKey];
+        let a = parseFloat(inputA.value);
+        let b = parseFloat(inputB.value);
+
+        // Adjust limits order if reversed
+        let start = Math.min(a, b);
+        let end = Math.max(a, b);
+
+        drawGrid();
+        drawRiemannBackground(fObj.eval, start, end, currentN);
+        drawFunction(fObj.eval);
+
+        let exact = fObj.exact(start, end);
+        areaExactDisplay.textContent = Math.abs(exact).toFixed(4);
+    }
+
+    function updateNFromSlider() {
+        if (!isAnimating) {
+            targetN = parseInt(inputN.value);
+            currentN = targetN;
+            nValDisplay.textContent = currentN;
+            render();
+        }
+    }
+
+    function animateLoop() {
+        if (!isAnimating) return;
+
+        if (currentN < targetN) {
+            currentN++;
+            nValDisplay.textContent = currentN;
+            inputN.value = currentN;
+            render();
+            setTimeout(() => {
+                animationId = requestAnimationFrame(animateLoop);
+            }, 50); // Control speed
+        } else {
+            isAnimating = false;
+            btnAnimate.textContent = "▶ Animate Integration";
+        }
+    }
+
+    // Event Listeners
+    funcSelect.addEventListener('change', render);
+    inputA.addEventListener('input', render);
+    inputB.addEventListener('input', render);
+    inputN.addEventListener('input', updateNFromSlider);
+
+    btnAnimate.addEventListener('click', () => {
+        if (isAnimating) {
+            isAnimating = false;
+            cancelAnimationFrame(animationId);
+            btnAnimate.textContent = "▶ Animate Integration";
+        } else {
+            isAnimating = true;
+            targetN = parseInt(inputN.value);
+            currentN = 2; // Start from low rectangles for visual dramatic effect
+            inputN.value = currentN;
+            nValDisplay.textContent = currentN;
+            btnAnimate.textContent = "⏹ Stop Animation";
+            animateLoop();
+        }
+    });
+
+    btnReset.addEventListener('click', () => {
+        isAnimating = false;
+        cancelAnimationFrame(animationId);
+        btnAnimate.textContent = "▶ Animate Integration";
+        inputA.value = 0;
+        inputB.value = 4;
+        inputN.value = 20;
+        currentN = 20;
+        targetN = 20;
+        nValDisplay.textContent = 20;
+        funcSelect.value = "x2";
+        render();
+    });
+
+    // Initial render
+    render();
+</script>
+</body>
+</html>
